@@ -36,7 +36,7 @@
     const body = $('usersBody');
     body.replaceChildren(el('tr', {}, [el('td', { class: 'muted', text: 'Loading...', colSpan: 5 })]));
 
-    const r = await api('/api/admin/users');
+    const r = await api('/api/manage/users');
     if (!r.ok) {
       body.replaceChildren();
       message(r.data?.message || 'Could not load users.', 'error');
