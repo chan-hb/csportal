@@ -1,0 +1,13 @@
+{
+  "IsEncrypted": false,
+  "Values": {
+    "FUNCTIONS_WORKER_RUNTIME": "node",
+    "D365_URL": "https://hb-uat.sandbox.operations.dynamics.com",
+    "D365_TENANT_ID": "<tenant-guid>",
+    "D365_CLIENT_ID": "<app-registration-client-id>",
+    "D365_CLIENT_SECRET": "<secret - use Key Vault reference in Azure>",
+    "REFUND_TYPES": "[{\"value\":\"Full\",\"label\":\"Full refund\",\"mode\":\"full\"},{\"value\":\"Shipping\",\"label\":\"Shipping only\",\"mode\":\"shipping\"},{\"value\":\"Partial\",\"label\":\"Partial (select lines)\",\"mode\":\"partial\"}]",
+    "ROLES_STORAGE_CONNECTION": "<storage account connection string - use Key Vault reference in Azure>",
+    "PORTAL_ADMINS": ""
+  }
+}

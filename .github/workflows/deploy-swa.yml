@@ -1,0 +1,43 @@
+name: Deploy HB Refund Portal
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  id-token: write      # OIDC to Azure, no stored deployment token
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: prod   # must match the federated credential subject
+    env:
+      SWA_NAME: ${{ vars.SWA_NAME }}
+      SWA_RG: ${{ vars.SWA_RG }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Azure login (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Fetch SWA deployment token (masked, short-lived in job)
+        run: |
+          TOKEN=$(az staticwebapp secrets list -n "$SWA_NAME" -g "$SWA_RG" --query properties.apiKey -o tsv)
+          echo "::add-mask::$TOKEN"
+          echo "SWA_TOKEN=$TOKEN" >> "$GITHUB_ENV"
+
+      - name: Deploy static site + API
+        uses: Azure/static-web-apps-deploy@v1
+        with:
+          azure_static_web_apps_api_token: ${{ env.SWA_TOKEN }}
+          action: upload
+          app_location: src
+          api_location: api
+          output_location: ""
+          skip_app_build: true

@@ -1,0 +1,216 @@
+'use strict';
+const { app } = require('@azure/functions');
+const {
+  REFUND_SERVICE, refundTypes, callD365,
+  SALES_ID_RE, ITEM_ID_RE, COMPANY_RE, EMAIL_RE, cleanText, json, handleError
+} = require('../lib/common');
+const {
+  ASSIGNABLE_ROLES, listUsers, setUserRole, requireUser, requireSubmit, requireAdmin
+} = require('../lib/roles');
+
+// =====================================================================
+// Access model (roles maintained in the portal, stored in Azure Table Storage):
+//   any signed-in tenant user  -> Viewer  (look up orders)
+//   Agent                      -> Viewer + raise refunds
+//   Admin                      -> Agent  + manage users
+//   d365admin@hudabeauty.com   -> break-glass Admin, always
+// Roles are read on every protected call, so changes apply immediately.
+// =====================================================================
+
+// ---------------------------------------------------------------------
+// UI configuration + the caller's access
+// ---------------------------------------------------------------------
+app.http('config', {
+  methods: ['GET'],
+  authLevel: 'anonymous',
+  route: 'config',
+  handler: async (request, context) => {
+    try {
+      const auth = await requireUser(request);
+      if (auth.error) return auth.error;
+      return json(200, {
+        agent: auth.principal.userDetails,
+        role: auth.access.role,
+        canSubmit: auth.access.canSubmit,
+        isAdmin: auth.access.isAdmin,
+        refundTypes: refundTypes()
+      });
+    } catch (err) {
+      return handleError(err, context);
+    }
+  }
+});
+
+// ---------------------------------------------------------------------
+// Sales order lookup (viewers allowed) - D365 resolves the company
+// GET /api/salesorder?salesId=SO-0001
+// ---------------------------------------------------------------------
+app.http('salesorder', {
+  methods: ['GET'],
+  authLevel: 'anonymous',
+  route: 'salesorder',
+  handler: async (request, context) => {
+    try {
+      const auth = await requireUser(request);
+      if (auth.error) return auth.error;
+      const salesId = (request.query.get('salesId') || '').trim();
+      if (!SALES_ID_RE.test(salesId)) return json(400, { message: 'Invalid sales order number.' });
+
+      const data = await callD365(REFUND_SERVICE, 'getSalesOrder', { _salesId: salesId }, context);
+      if (!data || !data.found) return json(404, { message: `Sales order ${salesId} not found.` });
+      data.company = String(data.company || '').toUpperCase();
+
+      return json(200, data);
+    } catch (err) {
+      return handleError(err, context);
+    }
+  }
+});
+
+// ---------------------------------------------------------------------
+// Reason codes for the company D365 returned with the order
+// GET /api/reasoncodes?company=HBUS   (D365 validates the company)
+// ---------------------------------------------------------------------
+app.http('reasoncodes', {
+  methods: ['GET'],
+  authLevel: 'anonymous',
+  route: 'reasoncodes',
+  handler: async (request, context) => {
+    try {
+      const auth = await requireUser(request);
+      if (auth.error) return auth.error;
+      const company = (request.query.get('company') || '').toUpperCase();
+      if (!COMPANY_RE.test(company)) return json(400, { message: 'Invalid company.' });
+
+      const data = await callD365(REFUND_SERVICE, 'getReasonCodes', { _company: company }, context);
+      return json(200, Array.isArray(data) ? data : []);
+    } catch (err) {
+      return handleError(err, context);
+    }
+  }
+});
+
+// ---------------------------------------------------------------------
+// Submit refund (agent or admin only)
+// POST /api/refund
+// ---------------------------------------------------------------------
+app.http('refund', {
+  methods: ['POST'],
+  authLevel: 'anonymous',
+  route: 'refund',
+  handler: async (request, context) => {
+    try {
+      const auth = await requireSubmit(request);
+      if (auth.error) return auth.error;
+
+      let body;
+      try { body = await request.json(); } catch { return json(400, { message: 'Invalid request body.' }); }
+
+      const salesId = String(body.salesId || '').trim();
+      const type = refundTypes().find(t => t.value === body.refundType);
+
+      if (!SALES_ID_RE.test(salesId)) return json(400, { message: 'Invalid sales order number.' });
+      if (!type) return json(400, { message: 'Invalid refund type.' });
+
+      const lines = [];
+      if (type.mode === 'partial') {
+        if (!Array.isArray(body.lines) || body.lines.length === 0 || body.lines.length > 200) {
+          return json(400, { message: 'Select at least one line for a partial refund.' });
+        }
+        for (const l of body.lines) {
+          const itemId = String(l.itemId || '').trim();
+          const qty = Number(l.qty);
+          if (!ITEM_ID_RE.test(itemId) || !Number.isFinite(qty) || qty <= 0) {
+            return json(400, { message: 'Each selected line needs a valid item and a qty greater than zero.' });
+          }
+          lines.push({ itemId, qty });
+        }
+      }
+
+      const d365Request = {
+        salesId,
+        refundType: type.value,
+        requestCreatedBy: cleanText(auth.principal.userDetails, 60), // from the signed-in user, never from the browser
+        reasonCode1: cleanText(body.reasonCode1, 30),
+        reasonCode2: cleanText(body.reasonCode2, 30),
+        reasonFreeText: cleanText(body.reasonFreeText, 1000),
+        csRemarks: cleanText(body.csRemarks, 1000),
+        appeasementSku: cleanText(body.appeasementSku, 30),
+        confirmExisting: body.confirmExisting === true,
+        lines
+      };
+
+      const result = await callD365(REFUND_SERVICE, 'submitRefund', { _request: d365Request }, context);
+
+      context.log(JSON.stringify({
+        event: 'refund-submit',
+        user: auth.email,
+        role: auth.access.role,
+        company: result?.company || null,
+        salesId,
+        refundType: type.value,
+        success: !!result?.success,
+        refundId: result?.refundId || null
+      }));
+
+      if (result?.success) return json(200, result);
+      if (result?.requiresConfirmation) return json(409, result);
+      return json(422, result || { message: 'Refund could not be created.' });
+    } catch (err) {
+      return handleError(err, context);
+    }
+  }
+});
+
+// ---------------------------------------------------------------------
+// Admin: list users with a role (+ break-glass admins)
+// GET /api/admin/users
+// ---------------------------------------------------------------------
+app.http('adminUsersList', {
+  methods: ['GET'],
+  authLevel: 'anonymous',
+  route: 'admin/users',
+  handler: async (request, context) => {
+    try {
+      const auth = await requireAdmin(request);
+      if (auth.error) return auth.error;
+
+      return json(200, await listUsers());
+    } catch (err) {
+      return handleError(err, context);
+    }
+  }
+});
+
+// ---------------------------------------------------------------------
+// Admin: grant / change / remove a role
+// POST /api/admin/users  { email, role: "Agent" | "Admin" | "None" }
+// ---------------------------------------------------------------------
+app.http('adminUsersSet', {
+  methods: ['POST'],
+  authLevel: 'anonymous',
+  route: 'admin/users',
+  handler: async (request, context) => {
+    try {
+      const auth = await requireAdmin(request);
+      if (auth.error) return auth.error;
+
+      let body;
+      try { body = await request.json(); } catch { return json(400, { message: 'Invalid request body.' }); }
+
+      const email = String(body.email || '').trim().toLowerCase();
+      const role = [...ASSIGNABLE_ROLES, 'None'].find(r => r === body.role);
+
+      if (!EMAIL_RE.test(email)) return json(400, { message: 'Enter a valid email address.' });
+      if (!role) return json(400, { message: 'Invalid role.' });
+
+      const message = await setUserRole(email, role, auth.email);
+
+      context.log(JSON.stringify({ event: 'portal-role-change', by: auth.email, user: email, role }));
+
+      return json(200, { message });
+    } catch (err) {
+      return handleError(err, context);
+    }
+  }
+});

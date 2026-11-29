@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HB CS Actions Portal</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">HUDA BEAUTY <span>CS Actions Portal</span></div>
+    <div class="user">
+      <span id="roleBadge" class="badge"></span>
+      <span id="agentName"></span>
+      <a href="/logout" class="link">Sign out</a>
+    </div>
+  </header>
+
+  <main>
+    <nav id="tabs" class="tabs hidden">
+      <button type="button" class="tab active" data-tab="refundsView">Refunds</button>
+      <button type="button" class="tab" data-tab="usersView">User management</button>
+    </nav>
+
+    <section id="app" class="hidden">
+     <div id="refundsView" class="view">
+      <!-- Search -->
+      <form id="searchForm" class="card search" autocomplete="off">
+        <label class="grow">Sales order number
+          <input id="salesId" type="text" maxlength="30" placeholder="e.g. SO-000123" required>
+        </label>
+        <button type="submit" id="searchBtn" class="btn">Search</button>
+      </form>
+
+      <div id="message" class="msg hidden" role="status"></div>
+
+      <!-- Order -->
+      <section id="orderPanel" class="card hidden">
+        <div class="order-head">
+          <h2 id="orderTitle"></h2>
+          <span id="orderMeta" class="muted"></span>
+        </div>
+
+        <div id="viewOnlyNote" class="note hidden">View-only access: you can look up orders but cannot raise refunds. Ask a portal admin to give you the Agent role if you need it.</div>
+
+        <div id="existingWarn" class="warn hidden">
+          <strong>Existing refund(s) on this order:</strong> <span id="existingIds"></span>
+          <label class="check edit-only"><input type="checkbox" id="confirmExisting"> I have checked the existing refund(s) and want to raise another</label>
+        </div>
+
+        <fieldset class="types edit-only">
+          <legend>Refund type</legend>
+          <div id="refundTypes"></div>
+        </fieldset>
+
+        <table class="lines">
+          <thead>
+            <tr>
+              <th class="c edit-only"><input type="checkbox" id="selectAll" title="Select all"></th>
+              <th>Item</th>
+              <th>Description</th>
+              <th class="r">Sales qty</th>
+              <th class="r">Price</th>
+              <th class="r">Line amount</th>
+              <th class="r edit-only">Refund qty</th>
+            </tr>
+          </thead>
+          <tbody id="linesBody"></tbody>
+        </table>
+        <p id="linesHint" class="muted small edit-only"></p>
+
+        <div class="grid edit-only">
+          <label>Reason code 1
+            <select id="reasonCode1"></select>
+          </label>
+          <label>Reason code 2
+            <select id="reasonCode2"></select>
+          </label>
+          <label>Appeasement SKU
+            <input id="appeasementSku" type="text" maxlength="30">
+          </label>
+          <label class="full">Reason free text
+            <textarea id="reasonFreeText" rows="2" maxlength="1000"></textarea>
+          </label>
+          <label class="full">CS remarks
+            <textarea id="csRemarks" rows="2" maxlength="1000"></textarea>
+          </label>
+        </div>
+
+        <div class="actions edit-only">
+          <span id="summary" class="muted"></span>
+          <button type="button" id="submitBtn" class="btn primary">Submit refund</button>
+        </div>
+      </section>
+     </div>
+
+     <!-- Admin: user roles -->
+     <div id="usersView" class="view hidden">
+      <form id="userForm" class="card search" autocomplete="off">
+        <label class="grow">User email (as they sign in)
+          <input id="userEmail" type="email" maxlength="200" placeholder="name@example.com" required>
+        </label>
+        <label>Role
+          <select id="userRole">
+            <option value="Agent">Agent</option>
+            <option value="Admin">Admin</option>
+          </select>
+        </label>
+        <button type="submit" id="userSaveBtn" class="btn primary">Grant role</button>
+      </form>
+
+      <div id="userMessage" class="msg hidden" role="status"></div>
+
+      <section class="card">
+        <div class="order-head">
+          <h2>Users with a role</h2>
+          <span class="muted small">Everyone else in the tenant is a Viewer. Removing a user sets them back to Viewer.</span>
+        </div>
+        <table class="lines users">
+          <thead>
+            <tr>
+              <th>Email</th>
+              <th>Role</th>
+              <th>Source</th>
+              <th>Last changed</th>
+              <th class="r"></th>
+            </tr>
+          </thead>
+          <tbody id="usersBody"></tbody>
+        </table>
+      </section>
+     </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+  <script src="admin.js"></script>
+</body>
+</html>
