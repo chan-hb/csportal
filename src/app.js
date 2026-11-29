@@ -7,6 +7,7 @@
     config: null,
     order: null,          // response of /api/salesorder
     reasonCache: {},      // company -> [{code, description}]
+    subReasonCache: {},   // company|reasonCode1 -> [{code, description}]
     busy: false
   };
 
@@ -79,6 +80,7 @@
     });
 
     $('searchForm').addEventListener('submit', onSearch);
+    document.addEventListener('change', e => { if (e.target.id === 'reasonCode1') loadSubReasons(); });
     $('submitBtn').addEventListener('click', onSubmit);
     $('selectAll').addEventListener('change', e => {
       document.querySelectorAll('.line-check').forEach(cb => {
@@ -118,7 +120,35 @@
       const r = await api(`/api/reasoncodes?company=${encodeURIComponent(company)}`);
       state.reasonCache[company] = r.ok && Array.isArray(r.data) ? r.data : [];
     }
-    ['reasonCode1', 'reasonCode2'].forEach(id => fillReasonSelect(id, state.reasonCache[company]));
+    fillReasonSelect('reasonCode1', state.reasonCache[company]);
+    resetSubReasons('Select reason code 1 first');
+  }
+
+  // ---- Reason code 2: LTSubReasonCodeTable, filtered by reason code 1 ----
+  function resetSubReasons(placeholder) {
+    const sel = $('reasonCode2');
+    sel.replaceChildren(el('option', { value: '', text: placeholder }));
+    sel.disabled = true;
+  }
+
+  async function loadSubReasons() {
+    const rc1 = ($('reasonCode1').value || '').trim();
+    if (!state.order || !rc1) { resetSubReasons('Select reason code 1 first'); return; }
+
+    const key = `${state.order.company}|${rc1}`;
+    resetSubReasons('Loading...');
+    if (!state.subReasonCache[key]) {
+      const r = await api(`/api/subreasoncodes?company=${encodeURIComponent(state.order.company)}&reasonCode1=${encodeURIComponent(rc1)}`);
+      if (!r.ok) { resetSubReasons('Could not load reason code 2'); return; }
+      state.subReasonCache[key] = Array.isArray(r.data) ? r.data : [];
+    }
+    if (($('reasonCode1').value || '').trim() !== rc1) return; // selection changed while loading
+
+    const codes = state.subReasonCache[key];
+    const sel = $('reasonCode2');
+    sel.replaceChildren(el('option', { value: '', text: codes.length ? '-- select --' : 'No sub reasons for this code' }));
+    codes.forEach(c => sel.appendChild(el('option', { value: c.code, text: c.description ? `${c.code} - ${c.description}` : c.code })));
+    sel.disabled = codes.length === 0;
   }
 
   // Falls back to a free-text input if reason codes cannot be loaded
@@ -144,7 +174,7 @@
   function renderOrder() {
     const o = state.order;
     $('orderTitle').textContent = `Sales order ${o.salesId}`;
-    $('orderMeta').textContent = `${o.company} · ${o.currencyCode} · ${o.salesStatus}`;
+    $('orderMeta').textContent = `${o.company} · ${o.salesStatus}`;
 
     const existing = o.existingRefundIds || [];
     $('existingIds').textContent = existing.join(', ');
@@ -167,8 +197,6 @@
         el('td', { text: l.itemId }),
         el('td', { text: l.itemName || '' }),
         el('td', { class: 'r', text: fmt(l.salesQty, 0) }),
-        el('td', { class: 'r', text: fmt(l.salesPrice) }),
-        el('td', { class: 'r', text: fmt(l.lineAmount) }),
         el('td', { class: 'r edit-only' }, [qty])
       ]));
     });
@@ -176,7 +204,8 @@
     // reset form
     document.querySelectorAll('input[name="refundType"]').forEach(r => { r.checked = false; });
     ['reasonFreeText', 'csRemarks', 'appeasementSku'].forEach(id => { $(id).value = ''; });
-    ['reasonCode1', 'reasonCode2'].forEach(id => { $(id).value = ''; });
+    $('reasonCode1').value = '';
+    resetSubReasons('Select reason code 1 first');
     $('selectAll').checked = false;
 
     applyTypeMode();
@@ -218,7 +247,7 @@
     document.querySelectorAll('.line-check:checked').forEach(cb => {
       const l = state.order.lines[Number(cb.dataset.idx)];
       const qty = Number(document.querySelector(`.qty[data-idx="${cb.dataset.idx}"]`).value);
-      lines.push({ itemId: l.itemId, qty, salesQty: l.salesQty, lineAmount: l.lineAmount });
+      lines.push({ itemId: l.itemId, qty, salesQty: l.salesQty });
     });
     return lines;
   }
@@ -229,9 +258,9 @@
     if (type.mode !== 'partial') { $('summary').textContent = type.label; return; }
 
     const lines = selectedLines();
-    const amount = lines.reduce((s, l) => s + (l.salesQty ? (l.lineAmount / l.salesQty) * (l.qty || 0) : 0), 0);
+    const units = lines.reduce((s, l) => s + (l.qty || 0), 0);
     $('summary').textContent = lines.length
-      ? `${lines.length} line(s) · est. ${fmt(amount)} ${state.order.currencyCode} (final amount calculated in D365)`
+      ? `${lines.length} line(s) · ${fmt(units, 0)} unit(s) to refund`
       : 'No lines selected';
   }
 

@@ -60,6 +60,10 @@ app.http('salesorder', {
       if (!data || !data.found) return json(404, { message: `Sales order ${salesId} not found.` });
       data.company = String(data.company || '').toUpperCase();
 
+      // Prices are not shown in the portal: strip them before they reach the browser
+      data.lines = (data.lines || []).map(({ lineNum, itemId, itemName, salesQty }) => ({ lineNum, itemId, itemName, salesQty }));
+      delete data.currencyCode;
+
       return json(200, data);
     } catch (err) {
       return handleError(err, context);
@@ -83,6 +87,34 @@ app.http('reasoncodes', {
       if (!COMPANY_RE.test(company)) return json(400, { message: 'Invalid company.' });
 
       const data = await callD365(REFUND_SERVICE, 'getReasonCodes', { _company: company }, context);
+      return json(200, Array.isArray(data) ? data : []);
+    } catch (err) {
+      return handleError(err, context);
+    }
+  }
+});
+
+// ---------------------------------------------------------------------
+// Reason code 2 (LTSubReasonCodeTable), filtered by reason code 1
+// GET /api/subreasoncodes?company=HBUS&reasonCode1=DMG
+// ---------------------------------------------------------------------
+const REASON_RE = /^[A-Za-z0-9 _\-./]{1,30}$/;
+
+app.http('subreasoncodes', {
+  methods: ['GET'],
+  authLevel: 'anonymous',
+  route: 'subreasoncodes',
+  handler: async (request, context) => {
+    try {
+      const auth = await requireUser(request);
+      if (auth.error) return auth.error;
+
+      const company = (request.query.get('company') || '').toUpperCase();
+      const reasonCode1 = (request.query.get('reasonCode1') || '').trim();
+      if (!COMPANY_RE.test(company)) return json(400, { message: 'Invalid company.' });
+      if (!REASON_RE.test(reasonCode1)) return json(400, { message: 'Invalid reason code 1.' });
+
+      const data = await callD365(REFUND_SERVICE, 'getSubReasonCodes', { _company: company, _reasonCode1: reasonCode1 }, context);
       return json(200, Array.isArray(data) ? data : []);
     } catch (err) {
       return handleError(err, context);
