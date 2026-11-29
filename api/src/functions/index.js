@@ -169,7 +169,7 @@ app.http('refund', {
 app.http('adminUsersList', {
   methods: ['GET'],
   authLevel: 'anonymous',
-  route: 'admin/users',
+  route: 'manage/users',
   handler: async (request, context) => {
     try {
       const auth = await requireAdmin(request);
@@ -189,7 +189,7 @@ app.http('adminUsersList', {
 app.http('adminUsersSet', {
   methods: ['POST'],
   authLevel: 'anonymous',
-  route: 'admin/users',
+  route: 'manage/users',
   handler: async (request, context) => {
     try {
       const auth = await requireAdmin(request);
