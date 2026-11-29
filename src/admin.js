@@ -39,7 +39,7 @@
     const r = await api('/api/manage/users');
     if (!r.ok) {
       body.replaceChildren();
-      message(r.data?.message || 'Could not load users.', 'error');
+      message(r.data?.message || `Could not load users (HTTP ${r.status}).`, 'error');
       return;
     }
     loaded = true;
@@ -99,9 +99,9 @@
     $('userSaveBtn').disabled = true;
     message('Saving...', 'info');
     try {
-      const r = await api('/api/admin/users', { method: 'POST', body: JSON.stringify({ email, role }) });
+      const r = await api('/api/manage/users', { method: 'POST', body: JSON.stringify({ email, role }) });
       if (!r.ok) {
-        message(r.data?.message || 'Could not update the role.', 'error');
+        message(r.data?.message || `Could not update the role (HTTP ${r.status}).`, 'error');
       } else {
         message(r.data?.message || 'Saved.', 'success');
       }

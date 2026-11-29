@@ -163,11 +163,14 @@ app.http('refund', {
 });
 
 // ---------------------------------------------------------------------
-// Admin: list users with a role (+ break-glass admins)
-// GET /api/admin/users
+// Admin: user management - ONE function for GET and POST on the same route
+// (two functions sharing a route can leave one of them unreachable).
+// Route is 'manage/...' because Azure Functions reserves routes starting with 'admin'.
+//   GET  /api/manage/users                         -> list users with a role (+ break-glass)
+//   POST /api/manage/users  { email, role }        -> role: "Agent" | "Admin" | "None"
 // ---------------------------------------------------------------------
-app.http('adminUsersList', {
-  methods: ['GET'],
+app.http('manageUsers', {
+  methods: ['GET', 'POST'],
   authLevel: 'anonymous',
   route: 'manage/users',
   handler: async (request, context) => {
@@ -175,25 +178,9 @@ app.http('adminUsersList', {
       const auth = await requireAdmin(request);
       if (auth.error) return auth.error;
 
-      return json(200, await listUsers());
-    } catch (err) {
-      return handleError(err, context);
-    }
-  }
-});
-
-// ---------------------------------------------------------------------
-// Admin: grant / change / remove a role
-// POST /api/admin/users  { email, role: "Agent" | "Admin" | "None" }
-// ---------------------------------------------------------------------
-app.http('adminUsersSet', {
-  methods: ['POST'],
-  authLevel: 'anonymous',
-  route: 'manage/users',
-  handler: async (request, context) => {
-    try {
-      const auth = await requireAdmin(request);
-      if (auth.error) return auth.error;
+      if (request.method === 'GET') {
+        return json(200, await listUsers());
+      }
 
       let body;
       try { body = await request.json(); } catch { return json(400, { message: 'Invalid request body.' }); }
