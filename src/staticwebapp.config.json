@@ -4,7 +4,7 @@
       "azureActiveDirectory": {
         "userDetailsClaim": "preferred_username",
         "registration": {
-          "openIdIssuer": "https://login.microsoftonline.com/<TENANT_ID>/v2.0",
+          "openIdIssuer": "https://login.microsoftonline.com/140f33a7-c4ac-4479-b593-498d9531d29e/v2.0",
           "clientIdSettingName": "AAD_CLIENT_ID",
           "clientSecretSettingName": "AAD_CLIENT_SECRET"
         }
