@@ -25,8 +25,9 @@ app.http('config', {
   authLevel: 'anonymous',
   route: 'config',
   handler: async (request, context) => {
+    let auth;
     try {
-      const auth = await requireUser(request);
+      auth = await requireUser(request);
       if (auth.error) return auth.error;
       return json(200, {
         agent: auth.principal.userDetails,
@@ -36,7 +37,7 @@ app.http('config', {
         refundTypes: refundTypes()
       });
     } catch (err) {
-      return handleError(err, context);
+      return handleError(err, context, auth?.access?.isAdmin);
     }
   }
 });
@@ -50,8 +51,9 @@ app.http('salesorder', {
   authLevel: 'anonymous',
   route: 'salesorder',
   handler: async (request, context) => {
+    let auth;
     try {
-      const auth = await requireUser(request);
+      auth = await requireUser(request);
       if (auth.error) return auth.error;
       const salesId = (request.query.get('salesId') || '').trim();
       if (!SALES_ID_RE.test(salesId)) return json(400, { message: 'Invalid sales order number.' });
@@ -66,7 +68,7 @@ app.http('salesorder', {
 
       return json(200, data);
     } catch (err) {
-      return handleError(err, context);
+      return handleError(err, context, auth?.access?.isAdmin);
     }
   }
 });
@@ -80,8 +82,9 @@ app.http('reasoncodes', {
   authLevel: 'anonymous',
   route: 'reasoncodes',
   handler: async (request, context) => {
+    let auth;
     try {
-      const auth = await requireUser(request);
+      auth = await requireUser(request);
       if (auth.error) return auth.error;
       const company = (request.query.get('company') || '').toUpperCase();
       if (!COMPANY_RE.test(company)) return json(400, { message: 'Invalid company.' });
@@ -89,7 +92,7 @@ app.http('reasoncodes', {
       const data = await callD365(REFUND_SERVICE, 'getReasonCodes', { _company: company }, context);
       return json(200, Array.isArray(data) ? data : []);
     } catch (err) {
-      return handleError(err, context);
+      return handleError(err, context, auth?.access?.isAdmin);
     }
   }
 });
@@ -98,15 +101,16 @@ app.http('reasoncodes', {
 // Reason code 2 (LTSubReasonCodeTable), filtered by reason code 1
 // GET /api/subreasoncodes?company=HBUS&reasonCode1=DMG
 // ---------------------------------------------------------------------
-const REASON_RE = /^[A-Za-z0-9 _\-./]{1,30}$/;
+const REASON_RE = /^[^<>"'`\u0000-\u001F]{1,50}$/;   // any printable code up to 50 chars
 
 app.http('subreasoncodes', {
   methods: ['GET'],
   authLevel: 'anonymous',
   route: 'subreasoncodes',
   handler: async (request, context) => {
+    let auth;
     try {
-      const auth = await requireUser(request);
+      auth = await requireUser(request);
       if (auth.error) return auth.error;
 
       const company = (request.query.get('company') || '').toUpperCase();
@@ -117,7 +121,7 @@ app.http('subreasoncodes', {
       const data = await callD365(REFUND_SERVICE, 'getSubReasonCodes', { _company: company, _reasonCode1: reasonCode1 }, context);
       return json(200, Array.isArray(data) ? data : []);
     } catch (err) {
-      return handleError(err, context);
+      return handleError(err, context, auth?.access?.isAdmin);
     }
   }
 });
@@ -131,8 +135,9 @@ app.http('refund', {
   authLevel: 'anonymous',
   route: 'refund',
   handler: async (request, context) => {
+    let auth;
     try {
-      const auth = await requireSubmit(request);
+      auth = await requireSubmit(request);
       if (auth.error) return auth.error;
 
       let body;
@@ -162,7 +167,8 @@ app.http('refund', {
       const d365Request = {
         salesId,
         refundType: type.value,
-        requestCreatedBy: cleanText(auth.principal.userDetails, 60), // from the signed-in user, never from the browser
+        // Agent code from User management (falls back to the sign-in email). Never taken from the browser.
+        requestCreatedBy: cleanText(auth.access.agentCode || auth.principal.userDetails, 60),
         reasonCode1: cleanText(body.reasonCode1, 30),
         reasonCode2: cleanText(body.reasonCode2, 30),
         reasonFreeText: cleanText(body.reasonFreeText, 1000),
@@ -177,6 +183,7 @@ app.http('refund', {
       context.log(JSON.stringify({
         event: 'refund-submit',
         user: auth.email,
+        agentCode: auth.access.agentCode || null,
         role: auth.access.role,
         company: result?.company || null,
         salesId,
@@ -189,7 +196,7 @@ app.http('refund', {
       if (result?.requiresConfirmation) return json(409, result);
       return json(422, result || { message: 'Refund could not be created.' });
     } catch (err) {
-      return handleError(err, context);
+      return handleError(err, context, auth?.access?.isAdmin);
     }
   }
 });
@@ -199,15 +206,16 @@ app.http('refund', {
 // (two functions sharing a route can leave one of them unreachable).
 // Route is 'manage/...' because Azure Functions reserves routes starting with 'admin'.
 //   GET  /api/manage/users                         -> list users with a role (+ break-glass)
-//   POST /api/manage/users  { email, role }        -> role: "Agent" | "Admin" | "None"
+//   POST /api/manage/users  { email, role, agentCode } -> role: "Agent" | "Admin" | "None"
 // ---------------------------------------------------------------------
 app.http('manageUsers', {
   methods: ['GET', 'POST'],
   authLevel: 'anonymous',
   route: 'manage/users',
   handler: async (request, context) => {
+    let auth;
     try {
-      const auth = await requireAdmin(request);
+      auth = await requireAdmin(request);
       if (auth.error) return auth.error;
 
       if (request.method === 'GET') {
@@ -219,17 +227,20 @@ app.http('manageUsers', {
 
       const email = String(body.email || '').trim().toLowerCase();
       const role = [...ASSIGNABLE_ROLES, 'None'].find(r => r === body.role);
+      // undefined = keep the current agent code (e.g. role change from the table)
+      const agentCode = body.agentCode === undefined ? null : cleanText(body.agentCode, 30);
 
       if (!EMAIL_RE.test(email)) return json(400, { message: 'Enter a valid email address.' });
       if (!role) return json(400, { message: 'Invalid role.' });
+      if (agentCode && !/^[^<>"'`]{1,30}$/.test(agentCode)) return json(400, { message: 'Invalid agent code.' });
 
-      const message = await setUserRole(email, role, auth.email);
+      const message = await setUserRole(email, role, auth.email, agentCode);
 
-      context.log(JSON.stringify({ event: 'portal-role-change', by: auth.email, user: email, role }));
+      context.log(JSON.stringify({ event: 'portal-role-change', by: auth.email, user: email, role, agentCode }));
 
       return json(200, { message });
     } catch (err) {
-      return handleError(err, context);
+      return handleError(err, context, auth?.access?.isAdmin);
     }
   }
 });

@@ -76,3 +76,5 @@ table.users select { font: inherit; padding: 5px 8px; border: 1px solid #cfc9c4;
 .btn.danger { border-color: #9b1c1c; color: #9b1c1c; }
 .pill { font-size: 11px; padding: 2px 8px; border-radius: 10px; background: #eee8e3; }
 .pill.d365 { background: #e8eefb; }
+.actions-cell { white-space: nowrap; }
+.actions-cell .btn + .btn { margin-left: 6px; }

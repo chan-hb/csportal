@@ -53,26 +53,26 @@ async function getTable() {
 // RowKey cannot contain / \ # ? so the email is URI-encoded.
 const rowKeyFor = email => encodeURIComponent(normaliseEmail(email));
 
-async function getStoredRole(email) {
+async function getStoredUser(email) {
   const table = await getTable();
   try {
     const entity = await table.getEntity(PARTITION, rowKeyFor(email));
-    return ASSIGNABLE_ROLES.includes(entity.role) ? entity.role : null;
+    return {
+      role: ASSIGNABLE_ROLES.includes(entity.role) ? entity.role : null,
+      agentCode: entity.agentCode || ''
+    };
   } catch (err) {
-    if (err?.statusCode === 404) return null;
+    if (err?.statusCode === 404) return { role: null, agentCode: '' };
     throw err;
   }
 }
 
 async function getAccess(email) {
-  let role = 'Viewer';
-  if (isBreakGlass(email)) {
-    role = 'Admin';
-  } else {
-    role = (await getStoredRole(email)) || 'Viewer';
-  }
+  const stored = await getStoredUser(email);
+  const role = isBreakGlass(email) ? 'Admin' : (stored.role || 'Viewer');
   return {
     role,
+    agentCode: stored.agentCode,          // sent to D365 as RequestCreatedBy (falls back to email)
     isAdmin: role === 'Admin',
     canSubmit: role === 'Admin' || role === 'Agent'
   };
@@ -88,6 +88,7 @@ async function listUsers() {
     users.push({
       email: e.email,
       role: e.role,
+      agentCode: e.agentCode || '',
       source: 'Portal',
       modifiedBy: e.modifiedBy || '',
       modifiedDateTime: e.modifiedAt || ''
@@ -97,8 +98,11 @@ async function listUsers() {
     (a.source === b.source ? 0 : a.source === 'Break-glass' ? -1 : 1) || a.email.localeCompare(b.email));
 }
 
-/** role: 'Agent' | 'Admin' | 'None' (None = remove, back to Viewer) */
-async function setUserRole(email, role, actor) {
+/**
+ * role: 'Agent' | 'Admin' | 'None' (None = remove, back to Viewer).
+ * agentCode: string to set, '' to clear, null/undefined to keep the existing code.
+ */
+async function setUserRole(email, role, actor, agentCode = null) {
   const target = normaliseEmail(email);
   if (isBreakGlass(target)) {
     const err = new Error(`${target} is a break-glass admin and cannot be changed here.`);
@@ -118,26 +122,31 @@ async function setUserRole(email, role, actor) {
 
   let createdAt = new Date().toISOString();
   let createdBy = actor;
+  let existingCode = '';
   try {
     const existing = await table.getEntity(PARTITION, rowKeyFor(target));
     createdAt = existing.createdAt || createdAt;
     createdBy = existing.createdBy || createdBy;
+    existingCode = existing.agentCode || '';
   } catch (err) {
     if (err?.statusCode !== 404) throw err;
   }
+
+  if (agentCode === null || agentCode === undefined) agentCode = existingCode;
 
   await table.upsertEntity({
     partitionKey: PARTITION,
     rowKey: rowKeyFor(target),
     email: target,
     role,
+    agentCode,
     createdBy,
     createdAt,
     modifiedBy: actor,
     modifiedAt: new Date().toISOString()
   }, 'Replace');
 
-  return `${target} is now ${role === 'Admin' ? 'an Admin' : 'an Agent'}.`;
+  return `${target} is now ${role === 'Admin' ? 'an Admin' : 'an Agent'}${agentCode ? ` (agent code ${agentCode})` : ''}.`;
 }
 
 // ---------- request guards ----------

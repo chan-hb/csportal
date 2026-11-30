@@ -98,13 +98,16 @@
         <label class="grow">User email (as they sign in)
           <input id="userEmail" type="email" maxlength="200" placeholder="name@example.com" required>
         </label>
+        <label>Agent code
+          <input id="userAgentCode" type="text" maxlength="30" placeholder="e.g. Ian CCS">
+        </label>
         <label>Role
           <select id="userRole">
             <option value="Agent">Agent</option>
             <option value="Admin">Admin</option>
           </select>
         </label>
-        <button type="submit" id="userSaveBtn" class="btn primary">Grant role</button>
+        <button type="submit" id="userSaveBtn" class="btn primary">Save</button>
       </form>
 
       <div id="userMessage" class="msg hidden" role="status"></div>
@@ -112,12 +115,13 @@
       <section class="card">
         <div class="order-head">
           <h2>Users with a role</h2>
-          <span class="muted small">Everyone else in the tenant is a Viewer. Removing a user sets them back to Viewer.</span>
+          <span class="muted small">Everyone else in the tenant is a Viewer. The agent code is sent to D365 as Request created by. To change a code, click Edit.</span>
         </div>
         <table class="lines users">
           <thead>
             <tr>
               <th>Email</th>
+              <th>Agent code</th>
               <th>Role</th>
               <th>Source</th>
               <th>Last changed</th>
