@@ -139,7 +139,7 @@
     resetSubReasons('Loading...');
     if (!state.subReasonCache[key]) {
       const r = await api(`/api/subreasoncodes?company=${encodeURIComponent(state.order.company)}&reasonCode1=${encodeURIComponent(rc1)}`);
-      if (!r.ok) { resetSubReasons('Could not load reason code 2'); return; }
+      if (!r.ok) { resetSubReasons(`Could not load reason code 2 (${r.data?.message || 'HTTP ' + r.status})`); return; }
       state.subReasonCache[key] = Array.isArray(r.data) ? r.data : [];
     }
     if (($('reasonCode1').value || '').trim() !== rc1) return; // selection changed while loading
@@ -204,6 +204,7 @@
     // reset form
     document.querySelectorAll('input[name="refundType"]').forEach(r => { r.checked = false; });
     ['reasonFreeText', 'csRemarks', 'appeasementSku'].forEach(id => { $(id).value = ''; });
+    $('physicalReturn').checked = false;
     $('reasonCode1').value = '';
     resetSubReasons('Select reason code 1 first');
     $('selectAll').checked = false;
@@ -296,6 +297,7 @@
       csRemarks: $('csRemarks').value,
       appeasementSku: $('appeasementSku').value,
       confirmExisting: $('confirmExisting').checked,
+      physicalReturn: $('physicalReturn').checked,
       lines: type.mode === 'partial' ? selectedLines().map(l => ({ itemId: l.itemId, qty: l.qty })) : []
     };
 

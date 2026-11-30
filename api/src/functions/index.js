@@ -175,6 +175,7 @@ app.http('refund', {
         csRemarks: cleanText(body.csRemarks, 1000),
         appeasementSku: cleanText(body.appeasementSku, 30),
         confirmExisting: body.confirmExisting === true,
+        physicalReturn: body.physicalReturn === true,
         lines
       };
 
@@ -188,6 +189,7 @@ app.http('refund', {
         company: result?.company || null,
         salesId,
         refundType: type.value,
+        physicalReturn: d365Request.physicalReturn,
         success: !!result?.success,
         refundId: result?.refundId || null
       }));
