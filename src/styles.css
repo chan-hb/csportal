@@ -78,3 +78,10 @@ table.users select { font: inherit; padding: 5px 8px; border: 1px solid #cfc9c4;
 .pill.d365 { background: #e8eefb; }
 .actions-cell { white-space: nowrap; }
 .actions-cell .btn + .btn { margin-left: 6px; }
+
+/* customer refund history */
+.history { background: #f3f7f1; border: 1px solid #cfe3c6; padding: 12px 14px; border-radius: 8px; margin-bottom: 14px; }
+.history.has-refunds { background: #fff1f6; border-color: #f2b8cf; }
+.history-table { margin-top: 8px; }
+.history-table th, .history-table td { padding: 5px 8px; font-size: 13px; }
+.history-table tbody { opacity: 1 !important; }

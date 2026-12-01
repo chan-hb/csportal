@@ -176,6 +176,8 @@
     $('orderTitle').textContent = `Sales order ${o.salesId}`;
     $('orderMeta').textContent = `${o.company} · ${o.salesStatus}`;
 
+    renderCustomerHistory(o);
+
     const existing = o.existingRefundIds || [];
     $('existingIds').textContent = existing.join(', ');
     $('confirmExisting').checked = false;
@@ -213,6 +215,31 @@
     show($('orderPanel'));
   }
 
+  // Refunds for the same customer in the last 12 months (from D365)
+  function renderCustomerHistory(o) {
+    const count = Number(o.customerRefundCount || 0);
+    const recent = Array.isArray(o.customerRecentRefunds) ? o.customerRecentRefunds : [];
+    const box = $('customerHistory');
+
+    box.classList.toggle('has-refunds', count > 0);
+    $('historyTitle').textContent = count === 0
+      ? 'No refunds for this customer in the last 12 months.'
+      : `This customer has ${count} refund${count === 1 ? '' : 's'} in the last 12 months` +
+        (count > recent.length ? ` (latest ${recent.length} shown).` : '.');
+
+    const body = $('historyBody');
+    body.replaceChildren();
+    recent.forEach(r => body.appendChild(el('tr', {}, [
+      el('td', { text: r.refundId }),
+      el('td', { text: r.salesId }),
+      el('td', { text: r.createdDate || '' }),
+      el('td', { text: r.refundType || '' }),
+      el('td', { text: r.refundStatus || '' })
+    ])));
+    show($('historyTable'), recent.length > 0);
+    show(box, true);
+  }
+
   function syncRow(cb) {
     const qty = document.querySelector(`.qty[data-idx="${cb.dataset.idx}"]`);
     const partial = currentType()?.mode === 'partial';
@@ -232,7 +259,7 @@
     });
     $('selectAll').disabled = !partial;
     if (!partial) $('selectAll').checked = false;
-    $('orderPanel').querySelector('table.lines').classList.toggle('locked', !partial);
+    $('linesTable').classList.toggle('locked', !partial);
 
     const hints = {
       full: 'Full refund: the whole order is refunded. Line selection is disabled.',

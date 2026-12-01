@@ -41,6 +41,14 @@
           <span id="orderMeta" class="muted"></span>
         </div>
 
+        <div id="customerHistory" class="history hidden">
+          <div><strong id="historyTitle"></strong></div>
+          <table id="historyTable" class="lines history-table hidden">
+            <thead><tr><th>Refund</th><th>Sales order</th><th>Created</th><th>Type</th><th>Status</th></tr></thead>
+            <tbody id="historyBody"></tbody>
+          </table>
+        </div>
+
         <div id="viewOnlyNote" class="note hidden">View-only access: you can look up orders but cannot raise refunds. Ask a portal admin to give you the Agent role if you need it.</div>
 
         <div id="existingWarn" class="warn hidden">
@@ -53,7 +61,7 @@
           <div id="refundTypes"></div>
         </fieldset>
 
-        <table class="lines">
+        <table id="linesTable" class="lines">
           <thead>
             <tr>
               <th class="c edit-only"><input type="checkbox" id="selectAll" title="Select all"></th>
