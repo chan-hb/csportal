@@ -101,7 +101,7 @@ app.http('reasoncodes', {
 // Reason code 2 (LTSubReasonCodeTable), filtered by reason code 1
 // GET /api/subreasoncodes?company=HBUS&reasonCode1=DMG
 // ---------------------------------------------------------------------
-const REASON_RE = /^[^<>"'`\u0000-\u001F]{1,50}$/;   // any printable code up to 50 chars
+const REASON_RE = /^[^<>"'`\u0000-\u001F]{1,255}$/;   // any printable code
 
 app.http('subreasoncodes', {
   methods: ['GET'],
@@ -169,8 +169,8 @@ app.http('refund', {
         refundType: type.value,
         // Agent code from User management (falls back to the sign-in email). Never taken from the browser.
         requestCreatedBy: cleanText(auth.access.agentCode || auth.principal.userDetails, 60),
-        reasonCode1: cleanText(body.reasonCode1, 30),
-        reasonCode2: cleanText(body.reasonCode2, 30),
+        reasonCode1: cleanText(body.reasonCode1, 255),   // no short cut-off: D365 validates the value
+        reasonCode2: cleanText(body.reasonCode2, 255),
         reasonFreeText: cleanText(body.reasonFreeText, 1000),
         csRemarks: cleanText(body.csRemarks, 1000),
         appeasementSku: cleanText(body.appeasementSku, 30),

@@ -156,7 +156,7 @@
     let current = $(id);
     if (codes.length === 0) {
       if (current.tagName !== 'INPUT') {
-        const input = el('input', { id, type: 'text', maxLength: 30 });
+        const input = el('input', { id, type: 'text', maxLength: 255 });
         current.replaceWith(input);
       }
       return;
