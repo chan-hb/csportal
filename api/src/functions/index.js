@@ -148,6 +148,7 @@ app.http('refund', {
 
       if (!SALES_ID_RE.test(salesId)) return json(400, { message: 'Invalid sales order number.' });
       if (!type) return json(400, { message: 'Invalid refund type.' });
+      if (!String(body.reasonCode1 || '').trim()) return json(400, { message: 'Reason code 1 is mandatory.' });
 
       const lines = [];
       if (type.mode === 'partial') {

@@ -44,7 +44,7 @@
         <div id="customerHistory" class="history hidden">
           <div><strong id="historyTitle"></strong></div>
           <table id="historyTable" class="lines history-table hidden">
-            <thead><tr><th>Refund</th><th>Sales order</th><th>Created</th><th>Type</th><th>Status</th></tr></thead>
+            <thead><tr><th>Refund</th><th>Sales order</th><th>Created</th><th>Type</th><th>Reason</th><th>Status</th></tr></thead>
             <tbody id="historyBody"></tbody>
           </table>
         </div>
@@ -76,10 +76,10 @@
         <p id="linesHint" class="muted small edit-only"></p>
 
         <div class="grid edit-only">
-          <label>Reason code 1
+          <label>Reason code 1 <span class="req">*</span>
             <select id="reasonCode1"></select>
           </label>
-          <label>Reason code 2
+          <label>Reason code 2 <span class="req">*</span>
             <select id="reasonCode2" disabled><option value="">Select reason code 1 first</option></select>
           </label>
           <label>Appeasement SKU

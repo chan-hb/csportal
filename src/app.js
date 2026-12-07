@@ -234,6 +234,7 @@
       el('td', { text: r.salesId }),
       el('td', { text: r.createdDate || '' }),
       el('td', { text: r.refundType || '' }),
+      el('td', { text: [r.reasonCode1, r.reasonCode2].filter(Boolean).join(' / ') }),
       el('td', { text: r.refundStatus || '' })
     ])));
     show($('historyTable'), recent.length > 0);
@@ -295,6 +296,11 @@
   // ---------------- submit ----------------
   function validate(type) {
     if (!type) return 'Choose a refund type.';
+    if (!$('reasonCode1').value.trim()) return 'Reason code 1 is mandatory.';
+    const rc2 = $('reasonCode2');
+    if (rc2.disabled && rc2.options[0]?.text === 'Loading...') return 'Please wait for reason code 2 to load.';
+    if (!rc2.disabled && !rc2.value) return 'Reason code 2 is mandatory.';
+    if (rc2.disabled && /Could not load/.test(rc2.options[0]?.text || '')) return 'Reason code 2 could not be loaded. Please retry reason code 1.';
     if (state.order.existingRefundIds?.length && !$('confirmExisting').checked) {
       return 'Please confirm you have checked the existing refund(s) on this order.';
     }

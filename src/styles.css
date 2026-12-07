@@ -85,3 +85,4 @@ table.users select { font: inherit; padding: 5px 8px; border: 1px solid #cfc9c4;
 .history-table { margin-top: 8px; }
 .history-table th, .history-table td { padding: 5px 8px; font-size: 13px; }
 .history-table tbody { opacity: 1 !important; }
+.req { color: #9b1c1c; }
